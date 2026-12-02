@@ -1,5 +1,6 @@
-# ArchFieldTagger (Route A)
+# ArchFieldTagger
 
+[![DOI](https://zenodo.org/badge/github/1480991815.svg)](https://doi.org/10.5281/zenodo.24756821)
 [![License: AGPL v3](https://img.shields.io/badge/Code%20License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![Model License: CC BY-NC-SA 4.0](https://img.shields.io/badge/Model%20Weights-CC%20BY--NC--SA%204.0-lightgrey.svg)](./MODEL_LICENSE.md)
 
@@ -66,12 +67,18 @@ python app.py
 
 若本工具對您的學術研究或田野計畫有所幫助，請依以下格式引用：
 
+**APA / 一般文字引用：**
+> Liu, Ting-Yu. (2026). *ArchFieldTagger: an AI-assisted Workflow for Indexing Archaeological Field Photographs* (Version v0.1.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24756821
+
+**BibTeX：**
 ```bibtex
 @software{archfieldtagger_2026,
   author       = {Liu, Ting-Yu},
-  title        = {ArchFieldTagger: A Human-in-the-Loop Automated Cataloging Workstation for Archaeological Field Photographs},
+  title        = {ArchFieldTagger: an AI-assisted Workflow for Indexing Archaeological Field Photographs},
   year         = {2026},
+  publisher    = {Zenodo},
   version      = {v0.1.0},
+  doi          = {10.5281/zenodo.24756821},
   url          = {https://github.com/AlbertLiu1025/ArchFieldTagger}
 }
 ```
