@@ -53,6 +53,8 @@ python app.py
 啟動後瀏覽器將自動開啟 `http://127.0.0.1:7862`。若需供同區域網路工作站連線使用，請將 `app.py` 末行之 `server_name` 改為 `"0.0.0.0"`。
 
 ---
+[團隊成員安裝與使用手冊](./USER_GUIDE.md)
+---
 
 ## 📜 授權與著作權聲明 (Licensing & Dual Licensing)
 
