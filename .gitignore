@@ -1,0 +1,26 @@
+# Python 與 Jupyter 快取
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+*.ipynb
+
+# 防止誤傳本機真實設定檔、索引庫與任何田野影像
+config.yaml
+_Photo_Index/
+exports/
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.json
+*.csv
+
+# 模型權重檔改放 GitHub Releases / Zenodo，不直接進 Git 歷史
+models/*.pt
+models/*.onnx
+!models/.gitkeep
+
+# 系統雜檔
+.DS_Store
+Thumbs.db
