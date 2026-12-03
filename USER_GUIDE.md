@@ -11,7 +11,7 @@
 2. 下載並安裝 **Git for Windows**（安裝過程一路按 Next 即可）。
 
 ### 步驟 2：建立獨立 Python 環境並下載程式
-打開開始功能表的 **Anaconda Prompt**，依序複製貼上以下指令並按 `Enter`：
+打開開始功能表的 **Anaconda Prompt**，依序「逐行」複製貼上以下指令並按 `Enter`：
 
 ```bash
 # 1. 建立並啟動專屬環境
@@ -20,7 +20,7 @@ conda activate arch_tagger
 
 # 2. 切換到你想放程式的磁碟機（例如 D 槽）並下載專案
 D:
-git clone [https://github.com/AlbertLiu1025/ArchFieldTagger.git](https://github.com/AlbertLiu1025/ArchFieldTagger.git)
+git clone https://github.com/AlbertLiu1025/ArchFieldTagger.git
 cd ArchFieldTagger
 
 # 3. 安裝必要套件（首次安裝 EasyOCR 與 PyTorch 約需 3~5 分鐘）

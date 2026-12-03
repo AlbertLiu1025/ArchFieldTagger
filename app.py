@@ -18,7 +18,64 @@ from step2_batch_ocr_to_json import (
     read_exif_datetime,
     run_dual_orientation_ocr,
 )
+import piexif  # 新增 piexif 模組，用於處理 EXIF 資訊
 
+# ==============================================================================
+# 0. 補充寫入 XPKeywords (0x9C9E) 的功能，供人工校對後將關鍵字寫回 JPEG EXIF
+# ==============================================================================
+
+INVALID_TAG_TOKENS = {"N/A", "NA", "無", "none", "null", "nil", "unknown", "unk", "未標註", "-", ""}
+
+def build_xp_keywords(site: str, pit: str, level: str, feat: str | list | None) -> str:
+    """
+    將 [遺址代號, 探坑編號, 層位/界牆, 現象編號(支援多個拆分)] 清理去重後，
+    以英文分號 ';' 串接，供 Windows 檔案總管識別為獨立「標記」。
+    範例: '2105-CK-07;E3-T3P3;L31;FP01;FP02'
+    """
+    tokens: list[str] = []
+
+    # 1. 依序放入：遺址代號、探坑編號、層位/界牆
+    for val in (site, pit, level):
+        s = str(val or "").strip()
+        if s and s.upper() not in INVALID_TAG_TOKENS:
+            tokens.append(s)
+
+    # 2. 拆分多個現象編號（支援逗號、頓號、分號、斜線、空白分隔）
+    if isinstance(feat, (list, tuple)):
+        raw_feats = [str(x).strip() for x in feat]
+    else:
+        raw_feats = re.split(r"[;；,，、/|｜\s]+", str(feat or "").strip())
+
+    for f in raw_feats:
+        f_clean = f.strip()
+        if f_clean and f_clean.upper() not in INVALID_TAG_TOKENS:
+            tokens.append(f_clean)
+
+    # 3. 保留順序去除重複項目，以英文分號串接
+    return ";".join(dict.fromkeys(tokens))
+
+
+def write_xp_keywords_to_jpeg(img_path: str, keywords_str: str) -> None:
+    """
+    將分號分隔字串轉為 UTF-16LE 無損寫入 JPEG 的 XPKeywords (0x9C9E)，
+    保留原始拍攝時間與所有 EXIF 資訊，不重新壓縮畫質。
+    """
+    try:
+        exif_dict = piexif.load(img_path)
+    except Exception:
+        exif_dict = {"0th": {}, "Exif": {}, "GPS": {}, "1st": {}, "thumbnail": None}
+
+    # 相容 Sony 相機 (DSC*)：SceneType 若為 int 需轉為 bytes，否則 piexif.dump 會報錯
+    exif_ifd = exif_dict.get("Exif", {})
+    if isinstance(exif_ifd.get(piexif.ExifIFD.SceneType), int):
+        exif_ifd[piexif.ExifIFD.SceneType] = bytes([exif_ifd[piexif.ExifIFD.SceneType]])
+
+    # Windows XPKeywords 規定格式：UTF-16LE 編碼 + 2 bytes 結尾空字元
+    encoded = keywords_str.encode("utf-16le") + b"\x00\x00"
+    exif_dict.setdefault("0th", {})[piexif.ImageIFD.XPKeywords] = tuple(encoded)
+
+    exif_bytes = piexif.dump(exif_dict)
+    piexif.insert(exif_bytes, img_path)
 # ==============================================================================
 # 1. 設定載入與模型常駐快取（免重複冷啟動）
 # ==============================================================================
@@ -301,6 +358,10 @@ def create_app() -> gr.Blocks:
                                 num_range_b = gr.Number(label="結束編號 (#)", value=1, precision=0)
                                 btn_apply_range = gr.Button("↔️ 套用目前欄位至區間")
                             btn_apply_day_site = gr.Button("📅 將目前「遺址＋日期」套用到本日全部照片")
+                            btn_write_xp_keywords = gr.Button(
+                                "💾 將關鍵字寫入 JPEG EXIF",
+                                variant="secondary",
+                            )
 
                 df_overview = gr.Dataframe(
                     headers=["#", "連拍組", "狀態", "檔名", "遺址", "探坑", "層位", "現象", "日期", "關鍵字"],
@@ -429,7 +490,7 @@ def create_app() -> gr.Blocks:
                             ocr_raw_all.setdefault("small_tags", []).append(ocr_res["ocr_raw"])
 
                     if features:
-                        merged["feature"] = "/".join(dict.fromkeys(features))
+                        merged["feature"] = ";".join(dict.fromkeys(features))
                     if merged["site"]:
                         detected_sites.append(merged["site"])
                     status = "PENDING"
@@ -600,6 +661,43 @@ def create_app() -> gr.Blocks:
             _commit_and_sync(jpath, data)
             return render_current(data, jpath, proj, batch, cur_idx, status_filter, f"📅 已統一本日 {len(records)} 張的遺址與日期並更新總表")
 
+        def on_write_xp_keywords(jpath, data, proj, batch, cur_idx, status_filter):
+            records = data.get("records", [])
+            if not records:
+                return render_current(data, jpath, proj, batch, cur_idx, status_filter, "⚠️ 尚未載入資料")
+
+            ok_cnt, skip_cnt, err_cnt = 0, 0, 0
+            last_err = ""
+
+            for r in records:
+                m = r.get("manual") or {}
+                a = r.get("auto") or {}
+                site_v = m.get("site") or a.get("site") or ""
+                pit_v = m.get("pit") or a.get("pit") or ""
+                lvl_v = m.get("level") or a.get("level") or ""
+                feat_v = m.get("feature") or a.get("feature") or ""
+
+                kw_str = build_xp_keywords(site_v, pit_v, lvl_v, feat_v)
+                r["xp_keywords"] = kw_str  # 同步寫入 JSON 與總表紀錄
+
+                img_path = r.get("src_path") or r.get("orig_path") or r.get("orig_img_path") or r.get("file_path") or ""
+                if not kw_str or not img_path or not img_path.lower().endswith((".jpg", ".jpeg")):
+                    skip_cnt += 1
+                    continue
+
+                try:
+                    write_xp_keywords_to_jpeg(img_path, kw_str)
+                    ok_cnt += 1
+                except Exception as e:
+                    err_cnt += 1
+                    last_err = f"{Path(img_path).name}: {e}"
+
+            _commit_and_sync(jpath, data)
+            msg = f"🏷️ XPKeywords 寫入完成：成功 {ok_cnt} 張、略過 {skip_cnt} 張"
+            if err_cnt:
+                msg += f"、失敗 {err_cnt} 張（{last_err}）"
+            return render_current(data, jpath, proj, batch, cur_idx, status_filter, msg)
+
         def on_table_select(data, jpath, proj, batch, idx_map, status_filter, evt: gr.SelectData):
             row_i = evt.index[0] if isinstance(evt.index, (list, tuple)) else int(evt.index)
             t_idx = idx_map[row_i] if 0 <= row_i < len(idx_map) else 0
@@ -650,7 +748,7 @@ def create_app() -> gr.Blocks:
             review_outputs,
         )
         btn_apply_day_site.click(on_apply_day_site, [*base_in, in_site, in_date], review_outputs)
-
+        btn_write_xp_keywords.click(on_write_xp_keywords, base_in, review_outputs)
     return demo
 
 

@@ -192,7 +192,7 @@ class ConfigurableTagParser:
             raw_small = ocr_raw.get("small_group", {}).get("text", "").upper().replace(" ", "")
             phenoms = re.findall(self.rx.get("feature_code", ""), raw_small)
             if phenoms:
-                res["feature"] = "/".join(_to_letters(p[0]) + _to_digits(p[1]) for p in phenoms)
+                res["feature"] = ";".join(_to_letters(p[0]) + _to_digits(p[1]) for p in phenoms)
 
         return res
 
@@ -307,7 +307,7 @@ def run_batch_ocr_to_json(
                     ocr_raw_all.setdefault("small_tags", []).append(ocr_res["ocr_raw"])
 
             if features:
-                merged["feature"] = "/".join(dict.fromkeys(features))
+                merged["feature"] = ";".join(dict.fromkeys(features))
             status = "PENDING"
 
         records.append({
